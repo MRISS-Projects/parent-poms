@@ -135,6 +135,11 @@
                     <configuration>
                         <configLocation>mriss/checkstyle.xml</configLocation>
                         <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                        <!-- Java sources only. The plugin also reads resource directories by default,
+                             and a product's resource roots can include build output: DSH attaches
+                             target/test-classes, where maven-remote-resources-plugin unpacks a bundle. -->
+                        <includeResources>false</includeResources>
+                        <includeTestResources>false</includeTestResources>
                         <consoleOutput>true</consoleOutput>
                         <failOnViolation>true</failOnViolation>
                         <violationSeverity>error</violationSeverity>
