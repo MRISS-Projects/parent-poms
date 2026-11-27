@@ -1,0 +1,148 @@
+# Spec: ship a shared Checkstyle ruleset and enforce Checkstyle and SpotBugs in `products` (`#116`)
+
+| | |
+|---|---|
+| Issue | [`#116`](https://github.com/MRISS-Projects/parent-poms/issues/116): Ship a shared Checkstyle ruleset and enforce Checkstyle and SpotBugs in products |
+| Milestone | `3.11.3-SNAPSHOT`, a hotfix line carrying only this issue. 3.11.3 is released when DSH is green against it |
+| Branch | `issue-116-shared-checkstyle-ruleset`, cut from `master` at `80bf92de` |
+| Asked for by | [`MRISS-Projects/dsh#132`](https://github.com/MRISS-Projects/dsh/issues/132), whose spec is `specs/stories/132-enforce-spotbugs-and-checkstyle.md` in DSH |
+
+> **For agentic workers:** implement this task-by-task. Steps use checkbox (`- [ ]`) syntax.
+
+**Goal.** A product of `products` fails its build at `verify` on any Checkstyle or SpotBugs finding,
+and publishes both reports on its site, with the ruleset and the plugin configuration owned here.
+
+**Architecture.** A new `build-tools` jar module carries the Checkstyle ruleset as a classpath
+resource. `products/pom.xml` configures both plugins, binds their `check` goals to `verify`, adds a
+profile for an optional SpotBugs exclude file, and adds both reports. The root `pom.xml` gains the
+module and three version properties. `master` is re-versioned to the hotfix `SNAPSHOT`.
+
+## 1. What is true today
+
+1. **Neither analyser appears anywhere** in parent-poms or in DSH. DSH's conventions say "Follow
+   Google Java Style Guide" and "Maximum line length: 120 characters", and nothing enforces either.
+2. **`master` is `3.12.0-SNAPSHOT`**, with nothing on it since the 3.11.2 release (`80bf92de`). Its
+   milestone `3.12.0-SNAPSHOT` holds `#90` and `#109`, which wait for this hotfix, as they did for
+   3.11.1 and 3.11.2.
+3. **DSH is the only product on the current `products`.** `mail-processor-service` is pinned to
+   3.6.3 and `radio` has no parent, so turning the checks on breaks nobody else.
+4. **Checkstyle's built-in `google_checks.xml` hard-codes two-space indentation.** No property
+   overrides `Indentation`'s offsets, so a ruleset of our own is needed, and a jar is how Maven
+   shares one between repositories.
+
+## 2. Design
+
+### 2.1 The versions
+
+| Artifact | Version | Why |
+|---|---|---|
+| `maven-checkstyle-plugin` | 3.6.0 | Latest |
+| `com.puppycrawl.tools:checkstyle` | 12.3.1 | The last line that runs on Java 17: 13.0 and later are compiled for Java 21 (class major 65), 12.3.1 for Java 17 (61) |
+| `com.github.spotbugs:spotbugs-maven-plugin` | 4.10.5.0 | Latest; SpotBugs 4.10.5, compiled for Java 11 |
+
+### 2.2 The version reference to `build-tools`
+
+`build-tools` is a reactor module that inherits the root's version, and `products` names it with a
+**literal** version. Probed in DSH `#132` on 2026-11-20 with a throwaway three-module reactor:
+`deploy.yml` runs `versions:set -N` at the root, then `versions:update-parent` and a `sed` on each
+child's `<parent>`, then `versions:set -N` again to the next `SNAPSHOT`. The first `versions:set -N`
+rewrites the literal reference to the release version, so the deployed `products` names the
+released jar, and the final one moves it to the next `SNAPSHOT`. **No change to `deploy.yml` is
+needed.** A property or `${project.version}` would not work: either is interpolated in the
+consumer, where it is the consumer's own version.
+
+### 2.3 The change
+
+- **Re-version** the eight POMs at `3.12.0-SNAPSHOT` to `3.11.3-SNAPSHOT`, by hand, as `4e0aa3b3`
+  did, not with `set-version.sh` (its `release:update-versions` also moves the independently
+  released modules' parents and reformats every POM, `d5a80948`).
+- **`build-tools/`**, a new root-level jar module, parent `mriss-parent`, no `<version>` of its own,
+  listed in the root `<modules>` **before** `products`, so that the release's recursion deploys it
+  first. It holds one resource, `mriss/checkstyle.xml`, and no Java. Its site files follow the
+  `framework` module.
+- **The ruleset**, `build-tools/src/main/resources/mriss/checkstyle.xml`, is Checkstyle 12.3.1's own
+  `google_checks.xml` with exactly these changes, each marked by a comment naming `#116`:
+  - `Indentation`: `basicOffset` 4, `braceAdjustment` 0, `caseIndent` 4, `throwsIndent` 8,
+    `lineWrappingIndentation` 8, `arrayInitIndent` 4.
+  - `LineLength`: `max` 120.
+  - The checker's default `severity`: `error`.
+  - Added: `NewlineAtEndOfFile` with `lineSeparator` `lf`, and a `RegexpMultiline` whose `format`
+    is `\r` and whose message says the file has a CR line ending.
+  - Google's `SuppressionFilter` and `SuppressWarningsFilter` stay. The filter reads
+    `org.checkstyle.google.suppressionfilter.config`, which `products` sets (below) to the module's
+    optional `checkstyle-suppressions.xml`.
+- **Root `pom.xml`**, `<properties>`: `checkstyle.plugin.version`, `checkstyle.version` and
+  `spotbugs.plugin.version`, at §2.1's versions.
+- **`products/pom.xml`**:
+  - `pluginManagement`: `maven-checkstyle-plugin` with two dependencies, `checkstyle` at its
+    property and `com.mriss:build-tools` at the literal `3.11.3-SNAPSHOT`, with a comment saying
+    why the literal (§2.2). Configuration: `configLocation` `mriss/checkstyle.xml`,
+    `includeTestSourceDirectory` true, `consoleOutput` true, `failOnViolation` true,
+    `violationSeverity` `error`, and the `propertyExpansion` that sets
+    `org.checkstyle.google.suppressionfilter.config` to
+    `${project.basedir}/checkstyle-suppressions.xml`. `spotbugs-maven-plugin` with `effort` `Max`,
+    `threshold` `Medium`, `includeTests` false, `failOnError` true.
+  - `plugins`: both plugins' `check` goals bound to `verify`.
+  - A profile activated by `<file><exists>${basedir}/spotbugs-exclude.xml</exists></file>` that
+    sets SpotBugs' `excludeFilterFile` to that file. Without the profile, a missing file would fail
+    every module that has nothing to suppress.
+  - `<reporting>`: the Checkstyle `checkstyle` report and the SpotBugs `spotbugs` report. A
+    `<reporting>` plugin cannot declare dependencies; Maven applies the build section's
+    dependencies of the same plugin to the report, which is what makes `mriss/checkstyle.xml`
+    resolvable there. Verified in DSH `#132` (its AC002), not assumed. Fallback if it does not
+    hold: the report's `configLocation` points at the file `check` writes,
+    `${project.build.directory}/checkstyle-checker.xml`.
+
+### 2.4 The release
+
+No snapshot deploy: DSH `#132` validates against the `SNAPSHOT` installed locally, and its pull
+request builds against the released 3.11.3. With this issue closed, milestone `3.11.3-SNAPSHOT` has
+nothing open; it is renamed `3.11.3` and released with `deploy.yml`, `release_type: releases`,
+after DSH `#132`'s local review. That release tags `mriss-parent-3.11.3` and moves `master` back to
+`3.12.0-SNAPSHOT`. The released `products-3.11.3.pom` is checked to name `build-tools` `3.11.3`, and
+`master`'s to name `3.12.0-SNAPSHOT`: §2.2's probe, confirmed on the real release.
+
+## 3. Acceptance criteria
+
+- **AC001.** `mvn -B clean install` is green here, `checkstyle:check` and `spotbugs:check` passing or
+  skipping on every module; the installed `build-tools-3.11.3-SNAPSHOT.jar` holds
+  `mriss/checkstyle.xml`, and the installed `products-3.11.3-SNAPSHOT.pom` names `build-tools` at
+  `3.11.3-SNAPSHOT`. (Task 2.)
+- **AC002.** DSH builds green against `3.11.3-SNAPSHOT` with both checks enforced, and its site
+  carries both reports. (Task 3.)
+- **AC003.** After the release, `products-3.11.3.pom` names `build-tools` `3.11.3`, and `master`'s
+  `products/pom.xml` names `3.12.0-SNAPSHOT`. (Task 4.)
+
+## 4. Tasks
+
+### Task 1: re-version
+
+- [ ] **Step 1:** the eight POMs at `3.12.0-SNAPSHOT` become `3.11.3-SNAPSHOT`, by hand.
+  `git grep -n '3\.12\.0-SNAPSHOT' -- '*.xml'` returns nothing. Commit
+  `build(#116): re-version master to 3.11.3-SNAPSHOT for the hotfix line`.
+
+### Task 2: the change (AC001)
+
+- [ ] **Step 1:** §2.3's `build-tools` module, ruleset, properties and `products` configuration.
+  `mvn -B clean install`. Expected as AC001. Commit
+  `build(#116): ship the shared Checkstyle ruleset and enforce both analysers in products`.
+
+### Task 3: verified in DSH (AC002)
+
+DSH's story `#132` builds against the installed `SNAPSHOT` and runs its gates. The results are
+recorded in DSH's spec, §7.
+
+### Task 4: the release (AC003)
+
+On the owner's go, after DSH `#132`'s local review: §2.4.
+
+## 5. Out of scope
+
+- Rolling the checks out to any other product. Only DSH is on the current `products`.
+- PMD, Error Prone, SonarQube, or any other analyser. The coverage gate.
+- `.gitattributes` here, and Checkstyle in an IDE or a pre-commit hook.
+- Running the checks on parent-poms itself beyond passing or skipping cleanly: it has no Java.
+
+## 6. Results
+
+Filled in during the build.
