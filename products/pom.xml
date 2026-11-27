@@ -107,6 +107,54 @@
                         </execution>
                     </executions>
                 </plugin>
+                <!-- #116: Checkstyle with the shared ruleset, mriss/checkstyle.xml in build-tools, over
+                     main and test sources. Every finding fails the build. A module suppresses a finding
+                     in its optional checkstyle-suppressions.xml, with a reason; the ruleset's
+                     SuppressionFilter reads it through the property expanded below. The report in
+                     <reporting> takes this plugin's dependencies, which is how it finds the ruleset. -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-checkstyle-plugin</artifactId>
+                    <version>${checkstyle.plugin.version}</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>com.puppycrawl.tools</groupId>
+                            <artifactId>checkstyle</artifactId>
+                            <version>${checkstyle.version}</version>
+                        </dependency>
+                        <!-- A literal version, not a property or ${project.version}: either would be
+                             interpolated in the consumer, as the consumer's own version. The release's
+                             versions:set at the root rewrites this literal to the released version, and
+                             back to the next SNAPSHOT afterwards. -->
+                        <dependency>
+                            <groupId>com.mriss</groupId>
+                            <artifactId>build-tools</artifactId>
+                            <version>3.11.3-SNAPSHOT</version>
+                        </dependency>
+                    </dependencies>
+                    <configuration>
+                        <configLocation>mriss/checkstyle.xml</configLocation>
+                        <includeTestSourceDirectory>true</includeTestSourceDirectory>
+                        <consoleOutput>true</consoleOutput>
+                        <failOnViolation>true</failOnViolation>
+                        <violationSeverity>error</violationSeverity>
+                        <propertyExpansion>org.checkstyle.google.suppressionfilter.config=${project.basedir}/checkstyle-suppressions.xml</propertyExpansion>
+                    </configuration>
+                </plugin>
+                <!-- #116: SpotBugs over main sources, effort Max, threshold Medium; any finding fails
+                     the build. A module suppresses a finding in its optional spotbugs-exclude.xml, with
+                     a reason; the spotbugs-exclude profile below points the plugin at it. -->
+                <plugin>
+                    <groupId>com.github.spotbugs</groupId>
+                    <artifactId>spotbugs-maven-plugin</artifactId>
+                    <version>${spotbugs.plugin.version}</version>
+                    <configuration>
+                        <effort>Max</effort>
+                        <threshold>Medium</threshold>
+                        <includeTests>false</includeTests>
+                        <failOnError>true</failOnError>
+                    </configuration>
+                </plugin>
             </plugins>
         </pluginManagement>
         <!-- FR005: override maven-release-plugin <arguments> at products level to include
@@ -122,9 +170,66 @@
                     <arguments>-Ddeployment -Drelease-deployment -Dproduct-release-deployment ${release.forked.test.arguments} -Dsite.deployment.personal.main=${site.deployment.personal.main}</arguments>
                 </configuration>
             </plugin>
+            <!-- #116: both analysers fail the build at verify. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>checkstyle-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>spotbugs-check</id>
+                        <phase>verify</phase>
+                        <goals>
+                            <goal>check</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
-    <!-- <reporting>...</reporting> -->
+    <!-- #116: both analysers' reports on the product's site. A reporting plugin cannot declare
+         dependencies; it takes the build section's, which is how the Checkstyle report loads
+         mriss/checkstyle.xml from build-tools. -->
+    <reporting>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <version>${checkstyle.plugin.version}</version>
+                <reportSets>
+                    <reportSet>
+                        <reports>
+                            <report>checkstyle</report>
+                        </reports>
+                    </reportSet>
+                </reportSets>
+            </plugin>
+            <plugin>
+                <groupId>com.github.spotbugs</groupId>
+                <artifactId>spotbugs-maven-plugin</artifactId>
+                <version>${spotbugs.plugin.version}</version>
+                <reportSets>
+                    <reportSet>
+                        <reports>
+                            <report>spotbugs</report>
+                        </reports>
+                    </reportSet>
+                </reportSets>
+            </plugin>
+        </plugins>
+    </reporting>
 
     <!-- More Project Information -->
     <name>Products</name>
@@ -418,6 +523,31 @@
                          in parent-poms/pom.xml), not scm-publish. The scm-publish plugin is only
                          valid for site publishing to gh-pages (root parent-poms/pom.xml deployment profile). -->
                 </plugins>
+            </build>
+        </profile>
+        <!-- #116: a module's spotbugs-exclude.xml, when it has one, holds its suppressions, each with
+             a reason. Activated by the file, because SpotBugs fails on an excludeFilterFile that does
+             not exist, and most modules have nothing to suppress. Set in pluginManagement, so the
+             check and the report read the same file. -->
+        <profile>
+            <id>spotbugs-exclude</id>
+            <activation>
+                <file>
+                    <exists>${basedir}/spotbugs-exclude.xml</exists>
+                </file>
+            </activation>
+            <build>
+                <pluginManagement>
+                    <plugins>
+                        <plugin>
+                            <groupId>com.github.spotbugs</groupId>
+                            <artifactId>spotbugs-maven-plugin</artifactId>
+                            <configuration>
+                                <excludeFilterFile>${project.basedir}/spotbugs-exclude.xml</excludeFilterFile>
+                            </configuration>
+                        </plugin>
+                    </plugins>
+                </pluginManagement>
             </build>
         </profile>
     </profiles>
