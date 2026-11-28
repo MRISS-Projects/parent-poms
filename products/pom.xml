@@ -16,7 +16,7 @@
     <parent>
         <groupId>com.mriss</groupId>
         <artifactId>mriss-parent</artifactId>
-        <version>3.11.3-SNAPSHOT</version>
+        <version>3.12.0-SNAPSHOT</version>
         <relativePath>../pom.xml</relativePath>
     </parent>
     <dependencyManagement>
@@ -131,7 +131,7 @@
                         <dependency>
                             <groupId>com.mriss</groupId>
                             <artifactId>build-tools</artifactId>
-                            <version>3.11.3-SNAPSHOT</version>
+                            <version>3.12.0-SNAPSHOT</version>
                         </dependency>
                     </dependencies>
                     <configuration>
