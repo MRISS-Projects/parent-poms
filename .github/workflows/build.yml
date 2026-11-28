@@ -224,7 +224,7 @@ jobs:
       # #116: deploy.yml's release rewrites the version at which products/pom.xml names
       # build-tools, with set-build-tools-version.sh. Its suite also checks that the real
       # products/pom.xml names build-tools at the root's version and round-trips, so a change
-      # that would break the release's rewrite fails here, on the pull request, not in a release.
+      # that would break the release's rewrite fails here, on the push, not in a release.
       - name: Test the build-tools version rewrite
         run: |
           set -euo pipefail

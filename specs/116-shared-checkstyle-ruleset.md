@@ -112,7 +112,7 @@ script, gave `3.11.3` and then `3.12.0-SNAPSHOT`, matching the root at each stag
   review (§2.2): rewrites the `com.mriss:build-tools` dependency's version, refusing unless it
   appears exactly once at `<from>`. Its suite, `set-build-tools-version.test.sh`, also checks that
   the real `products/pom.xml` names `build-tools` at the root's version and round-trips; `build.yml`
-  runs it on every pull request. `deploy.yml`'s release calls the script twice, as §2.2 says.
+  runs it on every push. `deploy.yml`'s release calls the script twice, as §2.2 says.
 - **Site menus**: `build-tools` is listed under "Project Modules" in the root's, `framework`'s,
   `products`' and its own `site.xml`.
 
@@ -192,6 +192,12 @@ On the owner's go, after DSH `#132`'s local review: §2.4.
   install` exited 0. `mvn -B -N -f build-tools/pom.xml site` exited 0, and the snapshot staging
   step's own command (`-Ddeployment ... -Dscmpublish.skipDeploy=true site-deploy`) staged
   `snapshots/build-tools/index.html`, which `verify-staged-site` requires.
+  A focused review of these fixes found nothing critical or important and five minor points, all
+  taken: the suite's duplicate case now uses a second reference at another version, which only the
+  count of every reference can reject (shown red with that count disabled), and a new case checks
+  the error names zero references when there are none; the suite strips carriage returns before
+  reading the root's version; the script reads with `perl -0777`; "every pull request" is "every
+  push", since `build.yml` triggers on push. PR `#117`'s CI ran the suite green on Ubuntu.
 - **Task 3.** DSH `#132` on 2026-11-27, against the installed `SNAPSHOT`: gates 1 and 3 exited 0, both
   analysers pass on all nine modules, and its site carries both reports, the Checkstyle report
   loading `mriss/checkstyle.xml` through the build section's dependency. Recorded in DSH's spec, §7.

@@ -61,13 +61,24 @@ else
   fail "fails, and changes nothing, when build-tools is not at the expected version"
 fi
 
+# The second reference is at another version, so only the script's count of every build-tools
+# reference can reject it: one at <from> is there, and a rewrite would leave the other behind.
 f="$TMP/twice.xml"; pom "$f" 3.11.3-SNAPSHOT
-sed 's|</dependencies>|<dependency><groupId>com.mriss</groupId><artifactId>build-tools</artifactId><version>3.11.3-SNAPSHOT</version></dependency></dependencies>|' \
+sed 's|</dependencies>|<dependency><groupId>com.mriss</groupId><artifactId>build-tools</artifactId><version>3.11.2</version></dependency></dependencies>|' \
   "$f" > "$f.tmp" && mv "$f.tmp" "$f"; cp "$f" "$f.before"
 if [ "$(exit_of "$f" 3.11.3-SNAPSHOT 3.11.3)" -eq 1 ] && cmp -s "$f" "$f.before"; then
   ok "fails, and changes nothing, when build-tools appears more than once"
 else
   fail "fails, and changes nothing, when build-tools appears more than once"
+fi
+
+# With no build-tools at all, the error says so, rather than calling it a duplicate.
+f="$TMP/none.xml"; pom "$f" 3.11.3-SNAPSHOT
+sed 's|<artifactId>build-tools</artifactId>|<artifactId>other-tools</artifactId>|' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+if sh "$SCRIPT" "$f" 3.11.3-SNAPSHOT 3.11.3 2>&1 | grep -q 'found 0 references'; then
+  ok "reports zero references when build-tools is absent"
+else
+  fail "reports zero references when build-tools is absent"
 fi
 
 if [ "$(exit_of "$TMP/missing.xml" 3.11.3-SNAPSHOT 3.11.3)" -eq 1 ]; then
@@ -84,7 +95,8 @@ fi
 
 # The real products/pom.xml: names build-tools at the root's version, and round-trips.
 f="$TMP/products.xml"; cp "$PRODUCTS" "$f"
-root_version=$(sed -n 's|^    <version>\(.*\)</version>$|\1|p' "$DIR/../../pom.xml" | head -n 1)
+# Carriage returns are stripped first, so a checkout with core.autocrlf=true reads the same.
+root_version=$(tr -d '\r' < "$DIR/../../pom.xml" | sed -n 's|^    <version>\(.*\)</version>$|\1|p' | head -n 1)
 if [ -n "$root_version" ] \
     && [ "$(exit_of "$f" "$root_version" 9.9.9)" -eq 0 ] \
     && [ "$(exit_of "$f" 9.9.9 "$root_version")" -eq 0 ] \
