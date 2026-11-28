@@ -363,6 +363,14 @@ jobs:
             -DnewVersion="$CURRENT_VERSION" \
             versions:set
 
+          # ---- #116: products names build-tools at the release version ----
+          # A literal version that versions:set leaves alone: the root's versions-maven-plugin
+          # configuration sets processDependencies to false. Rewritten here, before anything is
+          # deployed, so the released products names the build-tools released beside it. The
+          # script fails, changing nothing, unless it finds build-tools exactly once at
+          # $FULL_VERSION, and checks its own result.
+          .github/scripts/set-build-tools-version.sh products/pom.xml "$FULL_VERSION" "$CURRENT_VERSION"
+
           # ---- Execute recursive artifact/site deploy + parent updates ----
           recursive_release "." "$NEXT_DEV_VERSION" "$CURRENT_VERSION"
 
@@ -371,6 +379,9 @@ jobs:
             -DgenerateBackupPoms=false \
             -DnewVersion="$NEXT_DEV_VERSION" \
             versions:set
+
+          # ---- #116: and build-tools at the next SNAPSHOT, which the root now builds ----
+          .github/scripts/set-build-tools-version.sh products/pom.xml "$CURRENT_VERSION" "$NEXT_DEV_VERSION"
 
           # ---- #71: guard before the commit below sweeps README.md in ----
           # recursive_release regenerated README.md via the readme-generation profile, and
