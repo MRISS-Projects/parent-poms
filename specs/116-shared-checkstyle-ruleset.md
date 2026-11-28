@@ -68,6 +68,9 @@ consumer, where it is the consumer's own version.
   - The checker's default `severity`: `error`.
   - Added: `NewlineAtEndOfFile` with `lineSeparator` `lf`, and a `RegexpMultiline` whose `format`
     is `\r` and whose message says the file has a CR line ending.
+  - `AbbreviationAsWordInName`: `allowedAbbreviations` `IT`. The root POM's surefire and failsafe
+    split tests by the `*IT` suffix, so an integration test class ends in two capitals. Found by
+    DSH `#132`'s build, not in the first design.
   - Google's `SuppressionFilter` and `SuppressWarningsFilter` stay. The filter reads
     `org.checkstyle.google.suppressionfilter.config`, which `products` sets (below) to the module's
     optional `checkstyle-suppressions.xml`.
