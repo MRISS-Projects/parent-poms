@@ -21,7 +21,7 @@
     <!-- The Basics -->
     <groupId>com.mriss</groupId>
     <artifactId>mriss-parent</artifactId>
-    <version>3.12.0-SNAPSHOT</version>
+    <version>3.11.3-SNAPSHOT</version>
     <packaging>pom</packaging>
     <!-- <dependencies>...</dependencies> -->
     <!-- <parent>...</parent> -->
@@ -78,6 +78,8 @@
     <modules>
         <module>infrastructure</module>
         <module>framework</module>
+        <!-- #116: before products, which names its jar, so the release deploys it first -->
+        <module>build-tools</module>
         <module>products</module>
     </modules>
     <properties>
@@ -148,6 +150,10 @@
         <castor.plugin.version>2.1</castor.plugin.version>
         <maven.failsafe.plugin.version>3.5.5</maven.failsafe.plugin.version>
         <enforcer.plugin.version>3.5.0</enforcer.plugin.version>
+        <!-- #116: Checkstyle 12.3.1 is the last line that runs on Java 17; 13.0 and later need 21 -->
+        <checkstyle.plugin.version>3.6.0</checkstyle.plugin.version>
+        <checkstyle.version>12.3.1</checkstyle.version>
+        <spotbugs.plugin.version>4.10.5.0</spotbugs.plugin.version>
         <!-- Default for the enforce-coverage-data-exists guard below. It feeds a boolean
              <skip> parameter, so it needs a declared value: an uninterpolated ${...}
              literal would fail type conversion. The test-skipping properties the guard
