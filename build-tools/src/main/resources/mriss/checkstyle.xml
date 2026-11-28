@@ -26,6 +26,7 @@
     - Severity: error, fixed, instead of a property defaulting to warning.
     - Added: NewlineAtEndOfFile with lineSeparator lf, and a RegexpMultiline that fails a file
       with a CR line ending.
+    - AbbreviationAsWordInName: IT allowed, the suffix the root pom gives integration tests.
 
     When Checkstyle is upgraded, start again from that version's google_checks.xml and reapply
     these changes; do not edit the rules in place. A consumer suppresses a finding in its
@@ -357,9 +358,12 @@
       <property name="arrayInitIndent" value="4"/>
     </module>
 
+    <!-- #116: IT is allowed, because the root pom's surefire and failsafe split tests by the *IT
+         suffix, so an integration test class must end with two capitals. -->
     <module name="AbbreviationAsWordInName">
       <property name="ignoreFinal" value="false"/>
       <property name="allowedAbbreviationLength" value="0"/>
+      <property name="allowedAbbreviations" value="IT"/>
       <property name="tokens"
                value="CLASS_DEF, INTERFACE_DEF, ENUM_DEF, ANNOTATION_DEF, ANNOTATION_FIELD_DEF,
                     PARAMETER_DEF, VARIABLE_DEF, METHOD_DEF, PATTERN_VARIABLE_DEF, RECORD_DEF,
