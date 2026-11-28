@@ -122,10 +122,12 @@
                             <artifactId>checkstyle</artifactId>
                             <version>${checkstyle.version}</version>
                         </dependency>
-                        <!-- A literal version, not a property or ${project.version}: either would be
-                             interpolated in the consumer, as the consumer's own version. The release's
-                             versions:set at the root rewrites this literal to the released version, and
-                             back to the next SNAPSHOT afterwards. -->
+                        <!-- A literal version: ${project.version} would be interpolated in the consumer, as
+                             the consumer's own version, and a property a consumer could override. It must
+                             equal the root's version. versions:set does not rewrite it (the root sets
+                             processDependencies to false), so deploy.yml's release does, with
+                             .github/scripts/set-build-tools-version.sh: to the release version before
+                             anything is deployed, and to the next SNAPSHOT afterwards. -->
                         <dependency>
                             <groupId>com.mriss</groupId>
                             <artifactId>build-tools</artifactId>

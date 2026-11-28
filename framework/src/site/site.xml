@@ -33,6 +33,7 @@
             <item name="Infrastructure" href="../infrastructure/" />
             <item name="Framework" href="../framework/" />
             <item name="Products" href="../products/" />
+            <item name="Build Tools" href="../build-tools/" />
         </menu>
         <menu ref="reports" />
     </body>

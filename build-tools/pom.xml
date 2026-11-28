@@ -19,7 +19,8 @@
     <!-- The Basics -->
     <!-- #116: the shared build configuration files a plugin loads from its classpath, today
          mriss/checkstyle.xml. No <version> of its own: it is released with the root, and
-         products names it with a literal version that the release's versions:set rewrites. -->
+         products names it with a literal version that deploy.yml's release rewrites, with
+         .github/scripts/set-build-tools-version.sh. -->
     <artifactId>build-tools</artifactId>
     <packaging>jar</packaging>
     <parent>
