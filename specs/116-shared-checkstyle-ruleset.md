@@ -80,7 +80,9 @@ consumer, where it is the consumer's own version.
   - `pluginManagement`: `maven-checkstyle-plugin` with two dependencies, `checkstyle` at its
     property and `com.mriss:build-tools` at the literal `3.11.3-SNAPSHOT`, with a comment saying
     why the literal (§2.2). Configuration: `configLocation` `mriss/checkstyle.xml`,
-    `includeTestSourceDirectory` true, `consoleOutput` true, `failOnViolation` true,
+    `includeTestSourceDirectory` true, `includeResources` and `includeTestResources` false (Java
+    only: a product's resource roots can hold build output, found by DSH `#132`'s build),
+    `consoleOutput` true, `failOnViolation` true,
     `violationSeverity` `error`, and the `propertyExpansion` that sets
     `org.checkstyle.google.suppressionfilter.config` to
     `${project.basedir}/checkstyle-suppressions.xml`. `spotbugs-maven-plugin` with `effort` `Max`,
@@ -120,13 +122,13 @@ after DSH `#132`'s local review. That release tags `mriss-parent-3.11.3` and mov
 
 ### Task 1: re-version
 
-- [ ] **Step 1:** the eight POMs at `3.12.0-SNAPSHOT` become `3.11.3-SNAPSHOT`, by hand.
+- [x] **Step 1:** the eight POMs at `3.12.0-SNAPSHOT` become `3.11.3-SNAPSHOT`, by hand.
   `git grep -n '3\.12\.0-SNAPSHOT' -- '*.xml'` returns nothing. Commit
   `build(#116): re-version master to 3.11.3-SNAPSHOT for the hotfix line`.
 
 ### Task 2: the change (AC001)
 
-- [ ] **Step 1:** §2.3's `build-tools` module, ruleset, properties and `products` configuration.
+- [x] **Step 1:** §2.3's `build-tools` module, ruleset, properties and `products` configuration.
   `mvn -B clean install`. Expected as AC001. Commit
   `build(#116): ship the shared Checkstyle ruleset and enforce both analysers in products`.
 
@@ -148,4 +150,15 @@ On the owner's go, after DSH `#132`'s local review: §2.4.
 
 ## 6. Results
 
-Filled in during the build.
+- **Task 1.** `77212b31`: eight POMs, one line each; `git grep 3.12.0-SNAPSHOT -- '*.xml'` is empty.
+- **Task 2.** `638a9873`, then two changes DSH `#132`'s build found, both in §2.3:
+  `7d1d58ce` (Checkstyle reads Java only: `includeResources` and `includeTestResources` false, since a
+  product's resource roots can hold build output) and `a4de8a37` (`IT` allowed in
+  `AbbreviationAsWordInName`). `mvn -B clean install` exited 0; `products`, pom-packaged, passes
+  Checkstyle with 0 files and SpotBugs with no classes. The installed jar holds `mriss/checkstyle.xml`
+  byte for byte, and the installed `products-3.11.3-SNAPSHOT.pom` names `build-tools`
+  `3.11.3-SNAPSHOT`. The checker severity is a fixed `error`, not a property, so no `-D` can lower it.
+- **Task 3.** DSH `#132` on 2026-11-27, against the installed `SNAPSHOT`: gates 1 and 3 exited 0, both
+  analysers pass on all nine modules, and its site carries both reports, the Checkstyle report
+  loading `mriss/checkstyle.xml` through the build section's dependency. Recorded in DSH's spec, §7.
+- **Task 4.** Pending: after DSH `#132`'s local review, on the owner's go.
